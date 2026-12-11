@@ -1,0 +1,245 @@
+mixed-port: 7890
+allow-lan: false
+mode: rule
+log-level: info
+
+dns:
+  enable: true
+  ipv6: false
+  enhanced-mode: redir-host
+  default-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  proxy-server-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  direct-nameserver:
+    - https://doh.pub/dns-query
+    - 223.5.5.5
+  nameserver:
+    - https://dns.alidns.com/dns-query
+    - https://doh.pub/dns-query
+
+# === 1. 本地多端口监听（改为 mixed 以同时兼容 HTTP 和 SOCKS5 插件） ===
+listeners:
+  - { name: proxy-hk, type: mixed, port: 7898, proxy: 🇭🇰 香港节点组 }
+  - { name: proxy-sg, type: mixed, port: 7899, proxy: 🇸🇬 新加坡节点组 }
+  - { name: proxy-usa, type: mixed, port: 7900, proxy: 🇺🇸 美国节点组 }
+  - { name: proxy-jp, type: mixed, port: 7901, proxy: 🇯🇵 日本节点组 }
+
+# === 2. 自建落地节点（默认全部通过“落地机前置中转”跳板转发） ===
+proxies:
+  - name: "美国-RN圣何塞-SS"
+    type: ss
+    server: 107.174.181.83
+    port: 5327
+    cipher: 2022-blake3-aes-128-gcm
+    password: "Z26XXJ3PiB7XVEWJf7d0Nw==:/yTNiZtD5fwIJDCbXLwEKA=="
+    udp: true
+    dialer-proxy: "✈️ 落地机前置中转"
+
+  - name: "美国-RN圣何塞-VLESS"
+    type: vless
+    server: 107.174.181.83
+    port: 5328
+    uuid: 9d9ceb99-075b-4d3b-be08-ef13e2935e6a
+    network: tcp
+    tls: false
+    udp: true
+    dialer-proxy: "✈️ 落地机前置中转"
+
+  - name: "美国-Akile洛杉矶-SS"
+    type: ss
+    server: 23.144.12.123
+    port: 5329
+    cipher: 2022-blake3-aes-128-gcm
+    password: "nsz2EULBcn8bDZbXfNCk3A==:Z8iSCT803iMg/KJD/FxfFg=="
+    udp: true
+    dialer-proxy: "✈️ 落地机前置中转"
+
+  - name: "美国-Akile洛杉矶-VLESS"
+    type: vless
+    server: 23.144.12.123
+    port: 5328
+    uuid: be8393ae-7266-42a7-8df7-dd2ed0ac0903
+    network: tcp
+    tls: false
+    udp: true
+    dialer-proxy: "✈️ 落地机前置中转"
+
+  - name: "美国-Akile洛杉矶-Socks5"
+    type: socks5
+    server: 23.144.12.123
+    port: 5327
+    username: "socks5"
+    password: "5u287kqak59o"
+    udp: true
+    dialer-proxy: "✈️ 落地机前置中转"
+
+# === 3. 机场供应池 ===
+proxy-providers:
+  airport_1:
+    type: http
+    url: "https://newsub.tutusub.xyz/subscribe/3885b28f5f29bb7d0c351867ea39c220"
+    interval: 86400
+    path: ./providers/airport_1.yaml
+    exclude-filter: "(?i)剩余|到期|重置|官网|超时|更新"
+    health-check: { enable: true, interval: 600, url: http://www.gstatic.com/generate_204 }
+
+  airport_2:
+    type: http
+    url: "https://111.h1p2m3.cn/lczq1w2/?token=ccbe8211c978020cb9788c3e10b0ac46=723"
+    interval: 86400
+    path: ./providers/airport_2.yaml
+    exclude-filter: "(?i)剩余|到期|重置|官网|超时|更新"
+    health-check: { enable: true, interval: 600, url: http://www.gstatic.com/generate_204 }
+
+# === 4. 策略组（前置中转 + 应用分流 + 多端口地区组） ===
+proxy-groups:
+  - name: "✈️ 落地机前置中转"
+    type: select
+    proxies: [DIRECT]
+    use: [airport_1, airport_2]
+
+  - { name: "🤖 OpenAI", type: select, include-all: true, proxies: [DIRECT, REJECT] }
+  - { name: "🤖 Claude", type: select, include-all: true, proxies: [DIRECT, REJECT] }
+  - { name: "🤖 Gemini", type: select, include-all: true, proxies: [DIRECT, REJECT] }
+  - { name: "❎ Twitter", type: select, include-all: true, proxies: [DIRECT, REJECT] }
+  - { name: "🕊️ Google", type: select, include-all: true, proxies: [DIRECT, REJECT] }
+  - { name: "🎬 YouTube", type: select, include-all: true, proxies: [DIRECT, REJECT] }
+  - { name: "📷 Instagram", type: select, include-all: true, proxies: [DIRECT, REJECT] }
+  - { name: "📲 Telegram", type: select, include-all: true, proxies: [DIRECT, REJECT] }
+  - { name: "🎵 TikTok", type: select, include-all: true, proxies: [DIRECT, REJECT] }
+  - { name: "📖 Amazon", type: select, include-all: true, proxies: [DIRECT, REJECT] }
+  - { name: "🌐 国际通用", type: select, include-all: true, proxies: [DIRECT, REJECT] }
+
+  - name: "🇭🇰 香港节点组"
+    type: select
+    proxies: [DIRECT]
+    use: [airport_1, airport_2]
+    filter: "(?i)香港|Hong Kong|HK|兔兔云"
+
+  - name: "🇸🇬 新加坡节点组"
+    type: select
+    proxies: [DIRECT]
+    use: [airport_1, airport_2]
+    filter: "(?i)新加坡|Singapore|SG"
+
+  - name: "🇺🇸 美国节点组"
+    type: select
+    proxies:
+      - "美国-RN圣何塞-SS"
+      - "美国-RN圣何塞-VLESS"
+      - "美国-Akile洛杉矶-SS"
+      - "美国-Akile洛杉矶-VLESS"
+      - "美国-Akile洛杉矶-Socks5"
+      - DIRECT
+    use: [airport_1, airport_2]
+    filter: "(?i)美国|USA|US"
+
+  - name: "🇯🇵 日本节点组"
+    type: select
+    proxies: [DIRECT]
+    use: [airport_1, airport_2]
+    filter: "(?i)日本|Japan|JP"
+
+# === 5. 外部规则集 ===
+rule-providers:
+  OpenAI: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/OpenAI/OpenAI.yaml", interval: 86400 }
+  Claude: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Claude/Claude.yaml", interval: 86400 }
+  Gemini: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Gemini/Gemini.yaml", interval: 86400 }
+  Twitter: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Twitter/Twitter.yaml", interval: 86400 }
+  Google: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Google/Google.yaml", interval: 86400 }
+  GitHub: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/GitHub/GitHub.yaml", interval: 86400 }
+  Telegram: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Telegram/Telegram.yaml", interval: 86400 }
+  YouTube: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/YouTube/YouTube.yaml", interval: 86400 }
+  Instagram: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Instagram/Instagram.yaml", interval: 86400 }
+  Spotify: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Spotify/Spotify.yaml", interval: 86400 }
+  Netflix: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Netflix/Netflix_Classical.yaml", interval: 86400 }
+  Disney: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Disney/Disney.yaml", interval: 86400 }
+  PayPal: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/PayPal/PayPal.yaml", interval: 86400 }
+  Amazon: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Amazon/Amazon.yaml", interval: 86400 }
+  Facebook: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Facebook/Facebook.yaml", interval: 86400 }
+  Sony: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Sony/Sony.yaml", interval: 86400 }
+  Nintendo: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Nintendo/Nintendo.yaml", interval: 86400 }
+  SteamCN: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/SteamCN/SteamCN.yaml", interval: 86400 }
+  Steam: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Steam/Steam.yaml", interval: 86400 }
+  Wise: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/Accademia/Additional_Rule_For_Clash/main/VirtualFinance/Wise.yaml", interval: 86400 }
+  Game: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Game/Game.yaml", interval: 86400 }
+  Microsoft: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Microsoft/Microsoft.yaml", interval: 86400 }
+  TikTok: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/TikTok/TikTok.yaml", interval: 86400 }
+  Global: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Global/Global_Classical.yaml", interval: 86400 }
+  Apple: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Apple/Apple_Classical.yaml", interval: 86400 }
+  BiliBili: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/BiliBili/BiliBili.yaml", interval: 86400 }
+  BiliBiliIntl: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/BiliBiliIntl/BiliBiliIntl.yaml", interval: 86400 }
+  NetEaseMusic: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/NetEaseMusic/NetEaseMusic.yaml", interval: 86400 }
+  Baidu: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Baidu/Baidu.yaml", interval: 86400 }
+  DouBan: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/DouBan/DouBan.yaml", interval: 86400 }
+  DouYin: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/DouYin/DouYin.yaml", interval: 86400 }
+  WeChat: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/WeChat/WeChat.yaml", interval: 86400 }
+  OKX: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/OKX/OKX.yaml", interval: 86400 }
+  Binance: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Binance/Binance.yaml", interval: 86400 }
+  ChinaMax: { type: http, behavior: classical, url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/ChinaMax/ChinaMax_Classical.yaml", interval: 86400 }
+
+# === 6. 分流规则 ===
+rules:
+  # Apple 直连
+  - DOMAIN-SUFFIX,icloud.com,DIRECT
+  - DOMAIN-SUFFIX,icloud.com.cn,DIRECT
+  - DOMAIN-SUFFIX,icloud-content.com,DIRECT
+  - DOMAIN-SUFFIX,apple.com.cn,DIRECT
+  - DOMAIN-SUFFIX,me.com,DIRECT
+  - RULE-SET,Apple,DIRECT
+
+  # 国内直连
+  - RULE-SET,BiliBili,DIRECT
+  - RULE-SET,BiliBiliIntl,DIRECT
+  - RULE-SET,NetEaseMusic,DIRECT
+  - RULE-SET,Baidu,DIRECT
+  - RULE-SET,DouBan,DIRECT
+  - RULE-SET,DouYin,DIRECT
+  - RULE-SET,WeChat,DIRECT
+  - RULE-SET,ChinaMax,DIRECT
+
+  # 应用路由
+  - RULE-SET,Claude,🤖 Claude
+  - RULE-SET,OpenAI,🤖 OpenAI
+  - RULE-SET,Gemini,🤖 Gemini
+  - RULE-SET,Twitter,❎ Twitter
+  - RULE-SET,Google,🕊️ Google
+  - RULE-SET,YouTube,🎬 YouTube
+  - RULE-SET,Telegram,📲 Telegram
+  - RULE-SET,Instagram,📷 Instagram
+  - RULE-SET,TikTok,🎵 TikTok
+
+  # 海外应用直连
+  - RULE-SET,OKX,DIRECT
+  - RULE-SET,Binance,DIRECT
+  - DOMAIN-SUFFIX,bybit.com,DIRECT
+  - DOMAIN-SUFFIX,bytick.com,DIRECT
+  - DOMAIN-SUFFIX,bybitglobal.com,DIRECT
+  - RULE-SET,Wise,DIRECT
+
+  # 通用路由
+  - DOMAIN-SUFFIX,litix.io,🌐 国际通用
+  - DOMAIN-SUFFIX,discomax.com,🌐 国际通用
+  - DOMAIN-SUFFIX,brightline.tv,🌐 国际通用
+  - RULE-SET,GitHub,🌐 国际通用
+  - RULE-SET,Spotify,🌐 国际通用
+  - RULE-SET,Netflix,🌐 国际通用
+  - RULE-SET,Disney,🌐 国际通用
+  - RULE-SET,PayPal,🌐 国际通用
+  - RULE-SET,Amazon,📖 Amazon
+  - RULE-SET,Facebook,🌐 国际通用
+  - RULE-SET,Sony,🌐 国际通用
+  - RULE-SET,Nintendo,🌐 国际通用
+  - RULE-SET,SteamCN,🌐 国际通用
+  - RULE-SET,Steam,🌐 国际通用
+  - RULE-SET,Game,🌐 国际通用
+  - RULE-SET,Microsoft,🌐 国际通用
+  - RULE-SET,Global,🌐 国际通用
+
+  # 兜底规则
+  - GEOIP,LAN,DIRECT
+  - GEOIP,CN,DIRECT
+  - MATCH,🌐 国际通用
