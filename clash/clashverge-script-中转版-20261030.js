@@ -189,6 +189,7 @@ function main(config) {
     'DOMAIN-SUFFIX,bytick.com,DIRECT',
     'DOMAIN-SUFFIX,bybitglobal.com,DIRECT',
     'RULE-SET,Wise,DIRECT',
+    'RULE-SET,Microsoft,DIRECT',
     
     // 通用路由
     'DOMAIN-SUFFIX,litix.io,🌐 国际通用',
@@ -206,7 +207,6 @@ function main(config) {
     'RULE-SET,SteamCN,🌐 国际通用',
     'RULE-SET,Steam,🌐 国际通用',
     'RULE-SET,Game,🌐 国际通用',
-    'RULE-SET,Microsoft,🌐 国际通用',
     'RULE-SET,Global,🌐 国际通用',
 
     // 兜底规则
